@@ -5,6 +5,7 @@ import THEOplayerSDK
 
 struct CastConfig {
     var castStrategyString: String = "manual"
+    var chromecastAppID: String?
 }
 
 extension THEOplayerRCTView {
@@ -14,11 +15,18 @@ extension THEOplayerRCTView {
             if let castStrategy = castConfig["strategy"] as? String {
                 self.castConfig.castStrategyString = castStrategy
             }
+            // Parse appID if present (currently unused on iOS SDK level)
+            if let chromecastDict = castConfig["chromecast"] as? NSDictionary,
+               let appID = chromecastDict["appID"] as? String,
+               !appID.isEmpty {
+                self.castConfig.chromecastAppID = appID
+            }
         }
     }
     
 #if os(iOS)
     func playerCastConfiguration() -> CastConfiguration? {
+        // Current THEOplayer iOS SDK initializer supports only strategy here.
         return CastConfiguration(strategy: self.castStrategy())
     }
     

@@ -1,10 +1,10 @@
 // THEOplayerRCTDebug.swift
 
 // General debug flag, if set to false none of the debug prints will appear
-let DEBUG = false
+let DEBUG = true
 
 // Debug flag to monitor incoming Theoplayer events
-let DEBUG_THEOPLAYER_EVENTS = DEBUG && false
+let DEBUG_THEOPLAYER_EVENTS = DEBUG && true
 
 // Debug flag to monitor eventhandler setup and breakdown
 let DEBUG_EVENTHANDLER = DEBUG && false
@@ -25,7 +25,7 @@ let DEBUG_SOURCE_DESCRIPTION_BUIDER = DEBUG && false
 let DEBUG_ADS_API = DEBUG && false
 
 // Debug flag to monitor cast API usage
-let DEBUG_CAST_API = DEBUG && false
+let DEBUG_CAST_API = DEBUG && true
 
 // Debug flag to monitor player API usage
 let DEBUG_PLAYER_API = DEBUG && false

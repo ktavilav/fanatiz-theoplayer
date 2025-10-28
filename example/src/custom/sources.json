@@ -474,7 +474,8 @@
     "os": ["ios", "web", "android"],
     "source": {
       "sources": {
-        "src": "https://cdn.theoplayer.com/video/elephants-dream.mp4"
+        "src": "https://cdn.theoplayer.com/video/elephants-dream.mp4",
+        "type": "video/mp4"
       }
     }
   },

@@ -23,10 +23,9 @@ extension THEOplayerRCTView {
     }
     
     func initPip() {
-        if let player = self.player,
-           var pipController = player.pip {
+        if let player = self.player {
             if #available(iOS 14.0, tvOS 14.0, *) {
-                pipController.nativePictureInPictureDelegate = self.pipManager
+                player.pip?.nativePictureInPictureDelegate = self.pipManager
             }
         }
     }

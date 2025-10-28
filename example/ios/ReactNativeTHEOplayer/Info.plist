@@ -45,11 +45,13 @@
 	<string>Required for Chromecast</string>
 	<key>NSBonjourServices</key>
 	<array>
+		<string>_airplay._tcp</string>
+		<string>_raop._tcp</string>
 		<string>_googlecast._tcp</string>
-		<string>_87169DE4._googlecast._tcp</string>
+		<string>_CC1AD845._googlecast._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Local Network Usage Permission</string>
+	<string>This app uses your local network to discover and connect to AirPlay and Chromecast devices.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Required for submission</string>
 	<key>RCTNewArchEnabled</key>

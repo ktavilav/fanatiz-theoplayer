@@ -1,12 +1,9 @@
 import * as React from 'react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useEffect } from 'react';
 import {
-  AirplayButton,
   AutoFocusGuide,
-  CastMessage,
   CenteredControlBar,
   CenteredDelayedActivityIndicator,
-  ChromecastButton,
   ControlBar,
   DEFAULT_THEOPLAYER_THEME,
   FullscreenButton,
@@ -33,7 +30,8 @@ import {
   THEOplayer,
   THEOplayerView,
 } from 'react-native-theoplayer';
-import { Platform, StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
+import { Platform, StatusBar, StyleSheet, useColorScheme, View, Text, TouchableOpacity } from 'react-native';
+
 import { SourceMenuButton, SOURCES } from './custom/SourceMenuButton';
 import { BackgroundAudioSubMenu } from './custom/BackgroundAudioSubMenu';
 import { PiPSubMenu } from './custom/PipSubMenu';
@@ -41,9 +39,10 @@ import { MediaCacheDownloadButton } from './custom/MediaCacheDownloadButton';
 import { MediaCacheMenuButton } from './custom/MediaCacheMenuButton';
 import { MediaCachingTaskListSubMenu } from './custom/MediaCachingTaskListSubMenu';
 import { RenderingTargetSubMenu } from './custom/RenderingTargetSubMenu';
-import { AutoPlaySubMenu } from './custom/AutoPlaySubMenu';
-import { SafeAreaProvider, SafeAreaView, Edges } from 'react-native-safe-area-context';
-import { usePresentationMode } from './hooks/usePresentationMode';
+ import { AutoPlaySubMenu } from './custom/AutoPlaySubMenu';
+ import { SafeAreaProvider, SafeAreaView, Edges } from 'react-native-safe-area-context';
+ import { usePresentationMode } from './hooks/usePresentationMode';
+ import { CastButton } from './custom/CastButton';
 
 const playerConfig: PlayerConfiguration = {
   // Get your THEOplayer license from https://portal.theoplayer.com/
@@ -71,12 +70,27 @@ const playerConfig: PlayerConfiguration = {
   },
 };
 
-/**
- * The example app demonstrates the use of the THEOplayerView with a custom UI using the provided UI components.
- * If you don't want to create a custom UI, you can just use the THEOplayerDefaultUi component instead.
- */
+// Pantalla de bienvenida antes del video
+function WelcomeScreen({ onStart }: { onStart: () => void }) {
+  return (
+    <View style={styles.welcomeContainer}>
+      <Text style={styles.logo}>Fanatiz</Text>
+      <View style={{ flex: 1 }} />
+      <Text style={styles.headline}>Mira en vivo el deporte{"\n"}que amas</Text>
+      <Text style={styles.subhead}>
+        Donde vivas o viajes. Relatos en idioma original. 100% legal y seguro.
+      </Text>
+      <TouchableOpacity accessibilityRole="button" style={styles.ctaButton} onPress={onStart}>
+        <Text style={styles.ctaText}>Comienza ahora</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function App() {
   const [player, setPlayer] = useState<THEOplayer | undefined>(undefined);
+  const [welcomeVisible, setWelcomeVisible] = useState(true);
+
   const presentationMode = usePresentationMode(player);
   const isDarkMode = useColorScheme() === 'dark';
 
@@ -90,6 +104,17 @@ export default function App() {
       event.interstitial.adTagParameters['CustomKey'] = 'CustomValue';
     }
   };
+
+  const forcePip = useCallback(() => {
+    if (player) {
+      try {
+        player.presentationMode = PresentationMode.pip;
+        console.log('[PiP] forcing PresentationMode.pip');
+      } catch (e) {
+        console.warn('[PiP] force error', e);
+      }
+    }
+  }, [player]);
 
   const onPlayerReady = useCallback((player: THEOplayer) => {
     setPlayer(player);
@@ -110,22 +135,55 @@ export default function App() {
     player.addEventListener(PlayerEventType.ERROR, console.log);
     player.addEventListener(PlayerEventType.THEOADS_EVENT, onTheoAdsEvent);
 
-    sdkVersions().then((versions) => console.log(`[theoplayer] ${JSON.stringify(versions, null, 4)}`));
+    // Asegurar reproducción en iOS antes de activar PiP
+    player.addEventListener(PlayerEventType.LOADED_METADATA, () => {
+      try {
+        if (player.paused) {
+          player.play();
+        }
+      } catch {}
+    });
 
-    player.autoplay = true;
-    player.source = SOURCES[0].source;
-
-    player.backgroundAudioConfiguration = {
-      enabled: true,
-      shouldResumeAfterInterruption: true,
-    };
+    // Enable Picture-in-Picture defaults
+    // eslint-disable-next-line react-hooks/immutability
     player.pipConfiguration = {
+      ...player.pipConfiguration,
       startsAutomatically: true,
       retainPipOnSourceChange: true,
     };
 
+    // Log presentation mode changes (inline, fullscreen, pip)
+    player.addEventListener(PlayerEventType.PRESENTATIONMODE_CHANGE, (event) => {
+      try {
+        console.log(
+          '[PiP] presentationMode:',
+          event.presentationMode,
+          'previous:',
+          event.previousPresentationMode,
+          'context:',
+          event.context?.pip,
+        );
+      } catch {}
+    });
+
+
+    // Info de versiones del SDK
+    sdkVersions().then((versions) => console.log(`[theoplayer] ${JSON.stringify(versions, null, 4)}`));
+
+    // Configuración de autoplay y fuente de ejemplo
+    player.autoplay = true;
+    player.source = SOURCES.find((s) => s.name === 'HLS - VOD/Thumbnails - Clear - Big Buck Bunny')?.source ?? SOURCES[0].source;
+
+    // Audio en background y recuperación tras interrupciones
+    player.backgroundAudioConfiguration = {
+      enabled: true,
+      shouldResumeAfterInterruption: true,
+    };
+
     console.log('THEOplayer is ready');
   }, []);
+
+
 
   return (
     /**
@@ -138,76 +196,76 @@ export default function App() {
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
       <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: 'black' }}>
         <View style={styles.container}>
-          <THEOplayerView config={playerConfig} onPlayerReady={onPlayerReady}>
-            {player !== undefined && (
-              <UiContainer
-                theme={{ ...DEFAULT_THEOPLAYER_THEME }}
-                player={player}
-                behind={<CenteredDelayedActivityIndicator size={50} />}
-                top={
-                  <AutoFocusGuide>
-                    <ControlBar>
-                      <Spacer />
-                      <MediaCacheMenuButton>
-                        <MediaCacheDownloadButton />
-                        <MediaCachingTaskListSubMenu />
-                      </MediaCacheMenuButton>
-                      {/*This is a custom menu for source selection.*/}
-                      <SourceMenuButton />
-                      {!Platform.isTV && (
-                        <>
-                          <AirplayButton />
-                          <ChromecastButton />
-                        </>
-                      )}
-                      <LanguageMenuButton />
-                      <SettingsMenuButton>
-                        {/*Note: quality selection is not available on iOS */}
-                        <QualitySubMenu />
-                        <PlaybackRateSubMenu />
-                        <BackgroundAudioSubMenu />
-                        <PiPSubMenu />
-                        <AutoPlaySubMenu />
-                        {Platform.OS === 'android' && <RenderingTargetSubMenu />}
-                      </SettingsMenuButton>
-                    </ControlBar>
-                  </AutoFocusGuide>
-                }
-                center={
-                  <AutoFocusGuide>
-                    <CenteredControlBar left={<SkipButton skip={-10} />} middle={<PlayButton />} right={<SkipButton skip={30} />} />
-                  </AutoFocusGuide>
-                }
-                bottom={
-                  <AutoFocusGuide>
-                    <ControlBar style={{ justifyContent: 'flex-start' }}>
-                      <CastMessage />
-                    </ControlBar>
-                    {
-                      /*Note: RNSlider is not available on tvOS */
-                      !(Platform.isTV && Platform.OS === 'ios') && (
-                        <ControlBar>
-                          <SeekBar />
-                        </ControlBar>
-                      )
-                    }
-                    <ControlBar>
-                      <MuteButton />
-                      <TimeLabel showDuration={true} />
-                      <Spacer />
-                      <PipButton />
-                      <FullscreenButton />
-                    </ControlBar>
-                  </AutoFocusGuide>
-                }
-                adCenter={
-                  <AutoFocusGuide>
-                    <CenteredControlBar middle={<PlayButton />} />
-                  </AutoFocusGuide>
-                }
-              />
-            )}
-          </THEOplayerView>
+          {welcomeVisible ? (
+            <WelcomeScreen onStart={() => setWelcomeVisible(false)} />
+          ) : (
+            <THEOplayerView config={playerConfig} onPlayerReady={onPlayerReady}>
+              {/* Mantener la UI del reproductor tal como está */}
+              {player !== undefined && (
+                <UiContainer
+                  theme={{ ...DEFAULT_THEOPLAYER_THEME }}
+                  player={player}
+                  behind={<CenteredDelayedActivityIndicator size={50} />}
+                  top={
+                    <AutoFocusGuide>
+                      <ControlBar>
+                        <Spacer />
+                        <MediaCacheMenuButton>
+                          <MediaCacheDownloadButton />
+                          <MediaCachingTaskListSubMenu />
+                        </MediaCacheMenuButton>
+                        {/*This is a custom menu for source selection.*/}
+                        <SourceMenuButton />
+                        <LanguageMenuButton />
+                        <SettingsMenuButton>
+                          {/*Note: quality selection is not available on iOS */}
+                          <QualitySubMenu />
+                          <PlaybackRateSubMenu />
+                          <BackgroundAudioSubMenu />
+                          <PiPSubMenu />
+                          <AutoPlaySubMenu />
+                          {Platform.OS === 'android' && <RenderingTargetSubMenu />}
+                        </SettingsMenuButton>
+                      </ControlBar>
+                    </AutoFocusGuide>
+                  }
+                  center={
+                    <AutoFocusGuide>
+                      <CenteredControlBar left={<SkipButton skip={-10} />} middle={<PlayButton />} right={<SkipButton skip={30} />} />
+                    </AutoFocusGuide>
+                  }
+                  bottom={
+                    <AutoFocusGuide>
+                      {
+                        /*Note: RNSlider is not available on tvOS */
+                        !(Platform.isTV && Platform.OS === 'ios') && (
+                          <ControlBar>
+                            <SeekBar />
+                          </ControlBar>
+                        )
+                      }
+                      <ControlBar>
+                        <MuteButton />
+                        <TimeLabel showDuration={true} />
+                        <Spacer />
+                        <CastButton />
+                        <PipButton />
+                        <TouchableOpacity accessibilityRole="button" onPress={forcePip} style={styles.forceButton}>
+                          <Text style={styles.forceText}>Forzar PiP</Text>
+                        </TouchableOpacity>
+                        <FullscreenButton />
+                      </ControlBar>
+                    </AutoFocusGuide>
+                  }
+                  adCenter={
+                    <AutoFocusGuide>
+                      <CenteredControlBar middle={<PlayButton />} />
+                    </AutoFocusGuide>
+                  }
+                />
+              )}
+            </THEOplayerView>
+          )}
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -217,9 +275,54 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    // on iOS we cannot stretch an inline playerView to cover the whole screen, otherwise it assumes fullscreen presentationMode.
-    marginHorizontal: Platform.select({ ios: 2, default: 0 }),
+    backgroundColor: 'black',
+  },
+  welcomeContainer: {
+    flex: 1,
+    backgroundColor: 'black',
+    padding: 24,
     alignItems: 'center',
-    justifyContent: 'center',
+  },
+  logo: {
+    color: '#fff',
+    fontSize: 28,
+    fontWeight: '600',
+  },
+  headline: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 16,
+  },
+  subhead: {
+    color: '#bfbfbf',
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  ctaButton: {
+    backgroundColor: '#ffc50f',
+    borderRadius: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    marginBottom: 16,
+  },
+  ctaText: {
+    color: '#000',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  forceButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    backgroundColor: '#333',
+    marginLeft: 8,
+  },
+  forceText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

@@ -17,7 +17,7 @@ class THEOplayerRCTPipManager: NSObject, AVPictureInPictureControllerDelegate {
   func destroy() {}
   
   // MARK: - AVPictureInPictureControllerDelegate
-  @available(tvOS 14.0, *)
+  @available(iOS 14.0, tvOS 14.0, *)
   public func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
       if let view = self.view {
           view.presentationModeManager.presentationModeContext.pipContext = .PIP_CLOSED
@@ -25,10 +25,18 @@ class THEOplayerRCTPipManager: NSObject, AVPictureInPictureControllerDelegate {
       }
   }
   
-  @available(tvOS 14.0, *)
+  @available(iOS 14.0, tvOS 14.0, *)
+  public func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+      if let view = self.view {
+          view.presentationModeManager.presentationModeContext.pipContext = .PIP_CLOSED
+      }
+  }
+  
+  @available(iOS 14.0, tvOS 14.0, *)
   public func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
       if let view = self.view {
            view.presentationModeManager.presentationModeContext.pipContext = .PIP_RESTORED
       }
+      completionHandler(true)
   }
 }

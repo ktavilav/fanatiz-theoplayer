@@ -26,12 +26,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     reactNativeFactory = factory
 
     #if !os(tvOS)
-      let receiverAppID = "87169DE4"
+      let receiverAppID = "CC1AD845" // default V3 receiver
       let criteria = GCKDiscoveryCriteria(applicationID: receiverAppID)
       let options = GCKCastOptions(discoveryCriteria: criteria)
       options.startDiscoveryAfterFirstTapOnCastButton = false
       options.suspendSessionsWhenBackgrounded = false
       GCKCastContext.setSharedInstanceWith(options)
+      // Enable Google Cast SDK logging to diagnose receiver load failures.
+      GCKLogger.sharedInstance().delegate = self
     #endif
 
     window = UIWindow(frame: UIScreen.main.bounds)
@@ -45,6 +47,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     return true
   }
 }
+
+#if !os(tvOS)
+extension AppDelegate: GCKLoggerDelegate {
+  func logMessage(_ message: String, at level: GCKLoggerLevel, fromFunction function: String, location: String) {
+    print("[GoogleCast] \(location): \(function) [\(level)] - \(message)")
+  }
+}
+#endif
 
 class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
   override func sourceURL(for bridge: RCTBridge) -> URL? {
